@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>صفحة</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="root">جاري التحميل...</main>
+<script src="shared.js"></script>
+<script type="module">
+import { db, doc, getDoc, configReady } from "./firebase.js";
+const root = document.getElementById("root");
+const slug = (new URLSearchParams(location.search).get("u") || "").trim().toLowerCase();
+function msg(t){ root.textContent = ""; root.appendChild(el("p", "bio", t)); }
+if(!configReady){ msg("لسه ماتحطتش إعدادات Firebase في firebase-config.js"); }
+else if(!slug){ msg("اللينك ناقص. اطلب من صاحب الصفحة يبعتلك اللينك الصحيح."); }
+else {
+  getDoc(doc(db, "pages", slug)).then(s => {
+    if(!s.exists() || s.data().active === false){ msg("الصفحة دي مش متاحة."); return; }
+    const d = normalize(s.data());
+    document.title = d.name || "صفحة";
+    renderView(root, d);
+  }).catch(() => msg("الصفحة دي مش متاحة."));
+}
+</script>
+</body>
+</html>

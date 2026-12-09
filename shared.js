@@ -1,0 +1,207 @@
+// ===== الإعدادات المشتركة بين الصفحة العامة وصفحة التعديل =====
+var PLATFORMS = [
+  {k:"facebook", t:"فيسبوك", c:"#1877f2", g:"f", ph:"https://facebook.com/yourpage"},
+  {k:"instagram", t:"انستجرام", c:"#d62976", g:"IG", ph:"https://instagram.com/yourname"},
+  {k:"whatsapp", t:"واتساب", c:"#25d366", g:"W", ph:"رقم مع كود الدولة مثل 201012345678"},
+  {k:"tiktok", t:"تيك توك", c:"#111111", g:"♪", ph:"https://tiktok.com/@yourname"},
+  {k:"youtube", t:"يوتيوب", c:"#ff0000", g:"▶", ph:"https://youtube.com/@yourchannel"},
+  {k:"snapchat", t:"سناب شات", c:"#f5c400", g:"S", ph:"https://snapchat.com/add/yourname"},
+  {k:"x", t:"إكس (تويتر)", c:"#000000", g:"X", ph:"https://x.com/yourname"},
+  {k:"linkedin", t:"لينكدإن", c:"#0a66c2", g:"in", ph:"https://linkedin.com/in/yourname"},
+  {k:"telegram", t:"تيليجرام", c:"#229ed9", g:"✈", ph:"https://t.me/yourname"},
+  {k:"website", t:"الموقع الإلكتروني", c:"#4f46e5", g:"🌐", ph:"https://yoursite.com"},
+  {k:"email", t:"البريد الإلكتروني", c:"#ef4444", g:"@", ph:"name@example.com"}
+];
+var PAY = [
+  {k:"instapay", t:"إنستاباي", c:"#6b2fa0", g:"IP", ph:"اسم المستخدم أو الرقم أو لينك الدفع"},
+  {k:"vodafone", t:"فودافون كاش", c:"#e60000", g:"V", ph:"رقم المحفظة أو لينك"},
+  {k:"orange", t:"أورنج كاش", c:"#ff7900", g:"O", ph:"رقم المحفظة"},
+  {k:"etisalat", t:"اتصالات كاش", c:"#00a651", g:"e&", ph:"رقم المحفظة"}
+];
+
+function webUrl(v){
+  v = (v || "").trim(); if(!v) return "";
+  if(!/^https?:\/\//i.test(v)) v = "https://" + v;
+  return /^https?:\/\/[^\s]+\.[^\s]+/i.test(v) ? v : "";
+}
+function toHref(k, v){
+  v = (v || "").trim(); if(!v) return "";
+  if(k === "whatsapp") return "https://wa.me/" + v.replace(/\D/g, "");
+  if(k === "email") return /^[^\s@]+@[^\s@]+$/.test(v) ? "mailto:" + v : "";
+  return webUrl(v);
+}
+function el(tag, cls, text){ var e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; }
+function badge(o){ var ic = el("span", "ic", o.g); ic.style.background = o.c; return ic; }
+function copyText(t, btn){
+  var done = function(){ var o = btn.textContent; btn.textContent = "تم النسخ ✓"; setTimeout(function(){ btn.textContent = o; }, 1500); };
+  var fb = function(){ var ta = el("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); try{ document.execCommand("copy"); done(); }catch(e){} ta.remove(); };
+  try{ navigator.clipboard.writeText(t).then(done, fb); }catch(e){ fb(); }
+}
+function normalize(s){
+  s = s || {};
+  s.links = s.links || {}; s.pay = s.pay || {}; s.phones = s.phones || []; s.addresses = s.addresses || [];
+  s.name = s.name || ""; s.bio = s.bio || ""; s.logo = s.logo || "";
+  return s;
+}
+
+// رسم الصفحة العامة داخل العنصر root
+function renderView(root, state, logoSrc){
+  state = normalize(state);
+  root.textContent = "";
+  function sec(title){ var d = el("section", "sec"); d.appendChild(el("h2", "", title)); var w = el("div", "links"); d.appendChild(w); root.appendChild(d); return w; }
+  var src = logoSrc || state.logo;
+  if(src){ var img = el("img", "logo"); img.src = src; img.alt = ""; root.appendChild(img); }
+  root.appendChild(el("h1", "", state.name));
+  if(state.bio) root.appendChild(el("p", "bio", state.bio));
+
+  var phones = state.phones.filter(function(p){ return p && p.trim(); });
+  if(phones.length){
+    var w = sec("📞 أرقام التليفون");
+    phones.forEach(function(p){
+      var a = el("a"); a.href = "tel:" + p.replace(/[^\d+]/g, "");
+      a.appendChild(badge({g:"☎", c:"#10b981"})); var t = el("span", "", p); t.style.direction = "ltr"; a.appendChild(t); w.appendChild(a);
+    });
+  }
+  var addrs = state.addresses.filter(function(x){ return x && x.t && x.t.trim(); });
+  if(addrs.length){
+    var w2 = sec("📍 العناوين");
+    addrs.forEach(function(x){
+      var map = webUrl(x.m), c = el(map ? "a" : "div", "card");
+      if(map){ c.href = map; c.target = "_blank"; c.rel = "noopener"; }
+      c.appendChild(badge({g:"📍", c:"#f59e0b"}));
+      var box = el("span", "grow"); box.appendChild(el("span", "", x.t));
+      if(map) box.appendChild(el("small", "", "افتح على الخريطة ↗"));
+      c.appendChild(box); w2.appendChild(c);
+    });
+  }
+  var pays = PAY.filter(function(p){ return (state.pay[p.k] || "").trim(); });
+  if(pays.length){
+    var w3 = sec("💳 طرق الدفع");
+    pays.forEach(function(p){
+      var v = state.pay[p.k].trim(), c = el("div", "card");
+      c.appendChild(badge(p));
+      var box = el("span", "grow"); box.appendChild(el("span", "", p.t));
+      var val = el("small", "", v); val.style.direction = "ltr"; box.appendChild(val); c.appendChild(box);
+      var url = /^https?:\/\//i.test(v) ? webUrl(v) : "";
+      if(url){ var o = el("a", "mini", "افتح"); o.href = url; o.target = "_blank"; o.rel = "noopener"; c.appendChild(o); }
+      var cp = el("button", "mini", "نسخ"); cp.onclick = function(){ copyText(v, cp); }; c.appendChild(cp);
+      w3.appendChild(c);
+    });
+  }
+  var socials = PLATFORMS.filter(function(p){ return toHref(p.k, state.links[p.k]); });
+  if(socials.length){
+    var w4 = sec("🔗 تواصل معايا");
+    socials.forEach(function(p){
+      var a = el("a"); a.href = toHref(p.k, state.links[p.k]); a.target = "_blank"; a.rel = "noopener";
+      a.appendChild(badge(p)); a.appendChild(el("span", "", p.t)); w4.appendChild(a);
+    });
+  }
+}
+
+
+// ===== أدوات إضافية =====
+function removeBg(canvas, tol){
+  var w = canvas.width, h = canvas.height, ctx = canvas.getContext("2d");
+  var img = ctx.getImageData(0, 0, w, h), d = img.data;
+  function px(x, y){ return (y * w + x) * 4; }
+  var cs = [[0,0],[w-1,0],[0,h-1],[w-1,h-1]], bg = [0,0,0];
+  cs.forEach(function(c){ var i = px(c[0], c[1]); bg[0] += d[i]; bg[1] += d[i+1]; bg[2] += d[i+2]; });
+  bg = bg.map(function(v){ return v / 4; });
+  var dist = new Uint8Array(w * h);
+  for(var i = 0; i < w * h; i++){
+    var j = i * 4;
+    dist[i] = Math.max(Math.abs(d[j]-bg[0]), Math.abs(d[j+1]-bg[1]), Math.abs(d[j+2]-bg[2]));
+  }
+  var mask = new Uint8Array(w * h), stack = [];
+  function push(x, y){ var k = y * w + x; if(!mask[k] && dist[k] <= tol){ mask[k] = 1; stack.push(k); } }
+  for(var x = 0; x < w; x++){ push(x, 0); push(x, h-1); }
+  for(var y = 0; y < h; y++){ push(0, y); push(w-1, y); }
+  while(stack.length){
+    var k = stack.pop(), x0 = k % w, y0 = (k / w) | 0;
+    if(x0 > 0) push(x0-1, y0); if(x0 < w-1) push(x0+1, y0);
+    if(y0 > 0) push(x0, y0-1); if(y0 < h-1) push(x0, y0+1);
+  }
+  for(var k2 = 0; k2 < w * h; k2++){
+    var a = k2 * 4 + 3;
+    if(mask[k2]){ d[a] = 0; continue; }
+    var x1 = k2 % w, y1 = (k2 / w) | 0;
+    var near = (x1 > 0 && mask[k2-1]) || (x1 < w-1 && mask[k2+1]) || (y1 > 0 && mask[k2-w]) || (y1 < h-1 && mask[k2+w]);
+    if(near) d[a] = Math.min(255, Math.round(dist[k2] / (tol * 2) * 255));
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+// بيحوّل اللوجو لصورة صغيرة (WebP أو PNG) تدخل في حدود قاعدة البيانات
+function encodeLogo(canvas, maxLen){
+  var sizes = [320, 256, 192, 128], url = "";
+  for(var i = 0; i < sizes.length; i++){
+    var s = Math.min(sizes[i], canvas.width), c = document.createElement("canvas"); c.width = c.height = s;
+    c.getContext("2d").drawImage(canvas, 0, 0, s, s);
+    url = c.toDataURL("image/webp", 0.92);
+    if(url.indexOf("data:image/webp") !== 0) url = c.toDataURL("image/png");
+    if(url.length <= maxLen) return url;
+  }
+  return url;
+}
+
+function pageUrl(slug){
+  var base = location.href.split("#")[0].split("?")[0].replace(/[^\/]*$/, "");
+  return base + "?u=" + encodeURIComponent(slug);
+}
+
+// بيرسم الـ QR (تصحيح أخطاء H) واللوجو في النص
+function drawQR(holder, url, logoSrc){
+  holder.textContent = "";
+  var tmp = document.createElement("div");
+  try{ new QRCode(tmp, {text: url, width: 800, height: 800, correctLevel: QRCode.CorrectLevel.H}); }catch(e){ return; }
+  var qc = tmp.querySelector("canvas"); if(!qc) return;
+  var M = 100, S = 800, out = document.createElement("canvas"); out.width = out.height = S + 2*M;
+  var ctx = out.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, out.width, out.height);
+  ctx.drawImage(qc, M, M, S, S);
+  out.style.cssText = "width:240px;max-width:100%;height:auto;display:block";
+  holder.appendChild(out);
+  if(!logoSrc) return;
+  var im = new Image();
+  im.onload = function(){
+    var d = S * 0.22, cx = out.width / 2, cy = out.height / 2;
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(cx, cy, d/2 + 14, 0, Math.PI*2); ctx.fill();
+    var m = Math.min(im.width, im.height);
+    ctx.drawImage(im, (im.width-m)/2, (im.height-m)/2, m, m, cx - d/2, cy - d/2, d, d);
+  };
+  im.src = logoSrc;
+}
+function downloadQR(holder, filename){
+  var cv = holder.querySelector("canvas"); if(!cv) return;
+  var a = document.createElement("a"); a.href = cv.toDataURL("image/png"); a.download = filename; a.click();
+}
+
+// كتابة الرابط على كارت/ستيكر NFC (Chrome على أندرويد فقط)
+function writeNfc(url, msgNode){
+  var say = function(t, cls){ msgNode.className = "hint " + (cls || ""); msgNode.textContent = t; };
+  if(!("NDEFReader" in window)){
+    say("المتصفح ده مابيدعمش كتابة NFC. افتح الصفحة من Chrome على موبايل أندرويد، أو استخدم تطبيق NFC Tools (آيفون/أندرويد) واكتب الرابط كـ URL.", "err"); return;
+  }
+  try{
+    var ndef = new NDEFReader();
+    say("قرّب الكارت من ضهر الموبايل وسيبه لحد ما يخلص...");
+    ndef.write({records: [{recordType: "url", data: url}]}).then(function(){
+      say("اتكتب على الكارت ✓ جرّب تقرّبه من موبايل تاني.", "ok");
+    }).catch(function(e){
+      say(e && e.name === "NotAllowedError" ? "اتمنع الإذن. اسمح بالـ NFC للمتصفح وجرّب تاني." : "ماتكتبش: " + (e && e.message || e), "err");
+    });
+  }catch(e){ say("ماتكتبش: " + e.message, "err"); }
+}
+
+var AUTH_ERR = {
+  "auth/invalid-credential": "الإيميل أو الباسورد غلط.",
+  "auth/wrong-password": "الإيميل أو الباسورد غلط.",
+  "auth/user-not-found": "الإيميل أو الباسورد غلط.",
+  "auth/invalid-email": "الإيميل مكتوب غلط.",
+  "auth/email-already-in-use": "الإيميل ده مسجّل قبل كده. جرّب تسجيل الدخول.",
+  "auth/weak-password": "الباسورد ضعيف (6 حروف على الأقل).",
+  "auth/too-many-requests": "محاولات كتير. استنى شوية وجرّب تاني.",
+  "auth/network-request-failed": "مشكلة في الإنترنت.",
+  "permission-denied": "مش مسموحلك بالعملية دي."
+};
+function errMsg(e){ return AUTH_ERR[e && (e.code || "")] || AUTH_ERR[e && (e.code || "").replace("firestore/", "")] || ("حصلت مشكلة: " + (e && e.message || e)); }

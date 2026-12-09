@@ -1,0 +1,62 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    function isOwner() { return signedIn() && resource.data.owner == request.auth.uid; }
+    function inviteRef() {
+      return /databases/$(database)/documents/invites/$(request.resource.data.inviteCode);
+    }
+    function logoOk() {
+      return request.resource.data.logo is string && request.resource.data.logo.size() < 150000;
+    }
+
+    // الأدمن: بيتضاف من لوحة Firebase بس (مفيش كتابة من الموقع)
+    match /admins/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // الدعوات
+    match /invites/{code} {
+      allow get: if true;                 // لازم تعرف الكود بالظبط (مفيش list)
+      allow list, create, delete: if isAdmin();
+      allow update: if isAdmin() || (
+        signedIn()
+        && resource.data.used == false
+        && request.resource.data.used == true
+        && request.resource.data.usedBy == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used', 'usedBy'])
+      );
+    }
+
+    // الصفحات: كل صفحة id بتاعها هو الـ slug
+    match /pages/{slug} {
+      allow get: if resource.data.active == true || isAdmin() || isOwner();
+      allow list: if isAdmin() || isOwner();
+
+      // إنشاء الصفحة لازم يكون بكود دعوة صالح، وبيتستهلك في نفس العملية
+      allow create: if signedIn()
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.active == true
+        && logoOk()
+        && get(inviteRef()).data.slug == slug
+        && get(inviteRef()).data.used == false
+        && getAfter(inviteRef()).data.used == true
+        && getAfter(inviteRef()).data.usedBy == request.auth.uid;
+
+      // صاحب الصفحة يعدّل بياناته بس (مش المالك ولا حالة التفعيل)
+      allow update: if isAdmin() || (
+        isOwner() && logoOk()
+        && request.resource.data.owner == resource.data.owner
+        && request.resource.data.active == resource.data.active
+        && request.resource.data.inviteCode == resource.data.inviteCode
+      );
+
+      allow delete: if isAdmin();
+    }
+  }
+}
