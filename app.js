@@ -197,7 +197,12 @@ function renderDash(){
   head("طرق الدفع");
   PAY.forEach(p => field(box, p.t, () => draft.pay[p.k], v => draft.pay[p.k] = v, false, p.ph));
   head("السوشيال ميديا والمواقع");
-  PLATFORMS.forEach(p => field(box, p.t, () => draft.links[p.k], v => draft.links[p.k] = v, false, p.ph));
+  PLATFORMS.forEach(p => {
+    const warn = el("p", "hint err", "");
+    const check = v => warn.textContent = v.trim() && !toHref(p.k, v) ? "⚠️ ده مش لينك " + p.t + ". مش هيتحفظ." : "";
+    const i = field(box, p.t, () => draft.links[p.k], v => { draft.links[p.k] = v; check(v); }, false, p.ph);
+    box.appendChild(warn); check(i.value);
+  });
   head("خدمات العيادة");
   box.appendChild(el("p", "hint", "كل سيكشن له عنوان كبير، واكتب تحته الحاجات كل واحدة في سطر."));
   draft.services.forEach((x, idx) => {
