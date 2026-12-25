@@ -1,14 +1,14 @@
 // ===== الإعدادات المشتركة بين الصفحة العامة وصفحة التعديل =====
 var PLATFORMS = [
-  {k:"facebook", t:"فيسبوك", c:"#1877f2", g:"f", ph:"https://facebook.com/yourpage"},
-  {k:"instagram", t:"انستجرام", c:"#d62976", g:"IG", ph:"https://instagram.com/yourname"},
-  {k:"whatsapp", t:"واتساب", c:"#25d366", g:"W", ph:"رقم مع كود الدولة مثل 201012345678"},
-  {k:"tiktok", t:"تيك توك", c:"#111111", g:"♪", ph:"https://tiktok.com/@yourname"},
-  {k:"youtube", t:"يوتيوب", c:"#ff0000", g:"▶", ph:"https://youtube.com/@yourchannel"},
-  {k:"snapchat", t:"سناب شات", c:"#f5c400", g:"S", ph:"https://snapchat.com/add/yourname"},
-  {k:"x", t:"إكس (تويتر)", c:"#000000", g:"X", ph:"https://x.com/yourname"},
-  {k:"linkedin", t:"لينكدإن", c:"#0a66c2", g:"in", ph:"https://linkedin.com/in/yourname"},
-  {k:"telegram", t:"تيليجرام", c:"#229ed9", g:"✈", ph:"https://t.me/yourname"},
+  {k:"facebook", t:"فيسبوك", c:"#1877f2", g:"f", d:["facebook.com","fb.com","fb.me","fb.watch","m.me"], ph:"https://facebook.com/yourpage"},
+  {k:"instagram", t:"انستجرام", c:"#d62976", g:"IG", d:["instagram.com","instagr.am","ig.me"], ph:"https://instagram.com/yourname"},
+  {k:"whatsapp", t:"واتساب", c:"#25d366", g:"W", d:["wa.me","whatsapp.com","wa.link"], ph:"رقم مع كود الدولة مثل 201012345678"},
+  {k:"tiktok", t:"تيك توك", c:"#111111", g:"♪", d:["tiktok.com"], ph:"https://tiktok.com/@yourname"},
+  {k:"youtube", t:"يوتيوب", c:"#ff0000", g:"▶", d:["youtube.com","youtu.be"], ph:"https://youtube.com/@yourchannel"},
+  {k:"snapchat", t:"سناب شات", c:"#f5c400", g:"S", d:["snapchat.com"], ph:"https://snapchat.com/add/yourname"},
+  {k:"x", t:"إكس (تويتر)", c:"#000000", g:"X", d:["x.com","twitter.com"], ph:"https://x.com/yourname"},
+  {k:"linkedin", t:"لينكدإن", c:"#0a66c2", g:"in", d:["linkedin.com","lnkd.in"], ph:"https://linkedin.com/in/yourname"},
+  {k:"telegram", t:"تيليجرام", c:"#229ed9", g:"✈", d:["t.me","telegram.me"], ph:"https://t.me/yourname"},
   {k:"website", t:"الموقع الإلكتروني", c:"#4f46e5", g:"🌐", ph:"https://yoursite.com"},
   {k:"email", t:"البريد الإلكتروني", c:"#ef4444", g:"@", ph:"name@example.com"}
 ];
@@ -26,9 +26,17 @@ function webUrl(v){
 }
 function toHref(k, v){
   v = (v || "").trim(); if(!v) return "";
-  if(k === "whatsapp") return "https://wa.me/" + v.replace(/\D/g, "");
   if(k === "email") return /^[^\s@]+@[^\s@]+$/.test(v) ? "mailto:" + v : "";
-  return webUrl(v);
+  if(k === "whatsapp"){
+    var num = v.replace(/[٠-٩]/g, function(c){ return c.charCodeAt(0) - 1632; });
+    if(/^\+?[\d\s()-]+$/.test(num)) return "https://wa.me/" + num.replace(/\D/g, "");
+  }
+  var url = webUrl(v), p = PLATFORMS.filter(function(x){ return x.k === k; })[0];
+  if(!url || !p || !p.d) return url;                 // الموقع الإلكتروني بيقبل أي لينك
+  var host; try{ host = new URL(url).hostname.toLowerCase(); }catch(e){ return ""; }
+  // اللينك لازم يكون من نفس الموقع بتاع الخانة
+  var ok = p.d.some(function(d){ return host === d || host.slice(-d.length - 1) === "." + d; });
+  return ok ? url : "";
 }
 function el(tag, cls, text){ var e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; }
 function badge(o){ var ic = el("span", "ic", o.g); ic.style.background = o.c; return ic; }

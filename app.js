@@ -223,6 +223,8 @@ function renderDash(){
     PLATFORMS.forEach(p => { if(t(draft.links[p.k])) next.links[p.k] = t(draft.links[p.k]); });
     PAY.forEach(p => { if(t(draft.pay[p.k])) next.pay[p.k] = t(draft.pay[p.k]); });
     if(next.logo.length > 150000){ msg.className = "hint err"; msg.textContent = "اللوجو كبير. جرّب صورة أبسط أو زوّد قوة العزل."; return; }
+    const bad = PLATFORMS.filter(p => next.links[p.k] && !toHref(p.k, next.links[p.k])).map(p => p.t);
+    if(bad.length){ msg.className = "hint err"; msg.textContent = "ماتحفظش. اللينك غلط في خانة: " + bad.join("، ") + ". كل خانة لازم يتحط فيها لينك من نفس الموقع."; return; }
     save.disabled = true; msg.className = "hint"; msg.textContent = "جاري الحفظ...";
     try{
       await updateDoc(doc(db, "pages", slug), next);
