@@ -39,7 +39,7 @@ function copyText(t, btn){
 }
 function normalize(s){
   s = s || {};
-  s.links = s.links || {}; s.pay = s.pay || {}; s.phones = s.phones || []; s.addresses = s.addresses || [];
+  s.links = s.links || {}; s.pay = s.pay || {}; s.phones = s.phones || []; s.addresses = s.addresses || []; s.services = s.services || [];
   s.name = s.name || ""; s.bio = s.bio || ""; s.logo = s.logo || "";
   return s;
 }
@@ -50,6 +50,7 @@ function renderView(root, state, logoSrc){
   root.textContent = "";
   function sec(title){ var d = el("section", "sec"); d.appendChild(el("h2", "", title)); var w = el("div", "links"); d.appendChild(w); root.appendChild(d); return w; }
   var src = logoSrc || state.logo;
+  applyTheme(src);
   if(src){ var img = el("img", "logo"); img.src = src; img.alt = ""; root.appendChild(img); }
   root.appendChild(el("h1", "", state.name));
   if(state.bio) root.appendChild(el("p", "bio", state.bio));
@@ -59,7 +60,7 @@ function renderView(root, state, logoSrc){
     var w = sec("📞 أرقام التليفون");
     phones.forEach(function(p){
       var a = el("a"); a.href = "tel:" + p.replace(/[^\d+]/g, "");
-      a.appendChild(badge({g:"☎", c:"#10b981"})); var t = el("span", "", p); t.style.direction = "ltr"; a.appendChild(t); w.appendChild(a);
+      a.appendChild(badge({g:"☎", c:"var(--k1)"})); var t = el("span", "", p); t.style.direction = "ltr"; a.appendChild(t); w.appendChild(a);
     });
   }
   var addrs = state.addresses.filter(function(x){ return x && x.t && x.t.trim(); });
@@ -68,7 +69,7 @@ function renderView(root, state, logoSrc){
     addrs.forEach(function(x){
       var map = webUrl(x.m), c = el(map ? "a" : "div", "card");
       if(map){ c.href = map; c.target = "_blank"; c.rel = "noopener"; }
-      c.appendChild(badge({g:"📍", c:"#f59e0b"}));
+      c.appendChild(badge({g:"📍", c:"var(--k2)"}));
       var box = el("span", "grow"); box.appendChild(el("span", "", x.t));
       if(map) box.appendChild(el("small", "", "افتح على الخريطة ↗"));
       c.appendChild(box); w2.appendChild(c);
@@ -96,6 +97,97 @@ function renderView(root, state, logoSrc){
       a.appendChild(badge(p)); a.appendChild(el("span", "", p.t)); w4.appendChild(a);
     });
   }
+  // خدمات العيادة: السيكشن الفاضي مابيظهرش
+  var services = state.services.map(function(s){
+    return {t: ((s && s.t) || "").trim(), items: ((s && s.items) || "").split("\n").map(function(v){ return v.trim(); }).filter(Boolean)};
+  }).filter(function(s){ return s.t || s.items.length; });
+  if(services.length){
+    var wrap = el("div", "services"); wrap.appendChild(el("h2", "services-title", "خدمات العيادة"));
+    services.forEach(function(s){
+      var box = el("section", "svc");
+      if(s.t) box.appendChild(el("h3", "", s.t));
+      if(s.items.length){
+        var ul = el("ul"); s.items.forEach(function(v){ ul.appendChild(el("li", "", v)); }); box.appendChild(ul);
+      }
+      wrap.appendChild(box);
+    });
+    root.appendChild(wrap);
+  }
+}
+
+// ===== ألوان الصفحة من اللوجو =====
+function rgbToHsl(r, g, b){
+  r /= 255; g /= 255; b /= 255;
+  var max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min, h = 0, s = 0;
+  if(d){
+    s = d / (1 - Math.abs(2 * l - 1));
+    h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h *= 60;
+  }
+  return [h, s, l];
+}
+function hex(c){ return "#" + c.map(function(v){ return ("0" + Math.round(v).toString(16)).slice(-2); }).join(""); }
+// بيغمّق اللون لحد ما الكلام الأبيض يبقى واضح عليه
+function readable(c){
+  function lum(x){
+    var a = x.map(function(v){ v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+    return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2];
+  }
+  while(1.05 / (lum(c) + 0.05) < 4.5) c = c.map(function(v){ return v * 0.92; });
+  return c;
+}
+// بيطلّع لحد 3 ألوان من بيكسلات اللوجو
+function pickColors(data){
+  var buckets = {}, dark = [0,0,0,0], total = 0;
+  for(var i = 0; i < data.length; i += 4){
+    if(data[i+3] < 200) continue;
+    var r = data[i], g = data[i+1], b = data[i+2], hsl = rgbToHsl(r, g, b);
+    if(hsl[2] > 0.92) continue;                       // أبيض
+    total++;
+    var chroma = Math.max(r, g, b) - Math.min(r, g, b);
+    if(chroma < 40 || hsl[2] < 0.1){ dark[0] += r; dark[1] += g; dark[2] += b; dark[3]++; continue; }  // رمادي أو أسود
+    var key = Math.floor(hsl[0] / 15);
+    var k = buckets[key] || (buckets[key] = [0,0,0,0]);
+    k[0] += r; k[1] += g; k[2] += b; k[3]++;
+  }
+  function avg(k){ return [k[0]/k[3], k[1]/k[3], k[2]/k[3]]; }
+  var out = [], hues = [];
+  Object.keys(buckets).map(function(k){ return buckets[k]; }).sort(function(a, b){ return b[3] - a[3]; }).forEach(function(k){
+    if(out.length >= 3 || k[3] < total * 0.03) return;
+    var c = avg(k), h = rgbToHsl(c[0], c[1], c[2])[0];
+    if(hues.some(function(x){ var d = Math.abs(x - h); return Math.min(d, 360 - d) < 30; })) return;
+    out.push(c); hues.push(h);
+  });
+  // لو اللوجو فيه أسود/رمادي، يتحسب لون تاني
+  if(out.length && out.length < 3 && dark[3] > total * 0.15) out.push(avg(dark));
+  if(!out.length && dark[3]) out.push(avg(dark));
+  return out;
+}
+function setTheme(colors){
+  var c = colors.slice();
+  // لوجو بلون واحد: نكمّل بدرجة أغمق ودرجة أفتح من نفس اللون
+  var base = c[0];
+  if(c.length < 2) c.push(base.map(function(v){ return v * 0.6; }));
+  if(c.length < 3) c.push(base.map(function(v){ return v + (255 - v) * 0.35; }));
+  c.forEach(function(x, i){
+    document.body.style.setProperty("--c" + (i + 1), hex(x));
+    document.body.style.setProperty("--k" + (i + 1), hex(readable(x)));
+  });
+}
+function applyTheme(src){
+  document.body.classList.add("themed");
+  setTheme([[79,70,229], [14,165,233], [16,185,129]]);   // ألوان افتراضية لو مفيش لوجو
+  if(!src) return;
+  var im = new Image();
+  im.onload = function(){
+    try{
+      var cv = document.createElement("canvas"); cv.width = cv.height = 80;
+      var ctx = cv.getContext("2d"); ctx.drawImage(im, 0, 0, 80, 80);
+      var colors = pickColors(ctx.getImageData(0, 0, 80, 80).data);
+      if(colors.length) setTheme(colors);
+    }catch(e){}
+  };
+  im.src = src;
 }
 
 

@@ -7,7 +7,8 @@ let busySignup = false, slug = null, draft = null, rawCanvas = null, rmBg = true
 const LOGO_MAX = 140000;
 
 function pick(d){ return {name:d.name||"", bio:d.bio||"", logo:d.logo||"", links:Object.assign({}, d.links), pay:Object.assign({}, d.pay),
-  phones:(d.phones||[]).slice(), addresses:(d.addresses||[]).map(a => ({t:a.t||"", m:a.m||""}))}; }
+  phones:(d.phones||[]).slice(), addresses:(d.addresses||[]).map(a => ({t:a.t||"", m:a.m||""})),
+  services:(d.services||[]).map(s => ({t:s.t||"", items:s.items||""}))}; }
 
 if(!configReady){
   root.textContent = "";
@@ -61,7 +62,7 @@ function renderAuth(mode, note){
         created = cred.user;
         const iv = inv.data(), batch = writeBatch(db);
         batch.set(doc(db, "pages", iv.slug), {owner: cred.user.uid, inviteCode: code, active: true, name: iv.label || "", bio: "", logo: "",
-          links: {}, pay: {}, phones: [], addresses: [], createdAt: serverTimestamp(), updatedAt: serverTimestamp()});
+          links: {}, pay: {}, phones: [], addresses: [], services: [], createdAt: serverTimestamp(), updatedAt: serverTimestamp()});
         batch.update(doc(db, "invites", code), {used: true, usedBy: cred.user.uid});
         await batch.commit();
         busySignup = false;
@@ -197,6 +198,17 @@ function renderDash(){
   PAY.forEach(p => field(box, p.t, () => draft.pay[p.k], v => draft.pay[p.k] = v, false, p.ph));
   head("السوشيال ميديا والمواقع");
   PLATFORMS.forEach(p => field(box, p.t, () => draft.links[p.k], v => draft.links[p.k] = v, false, p.ph));
+  head("خدمات العيادة");
+  box.appendChild(el("p", "hint", "كل سيكشن له عنوان كبير، واكتب تحته الحاجات كل واحدة في سطر."));
+  draft.services.forEach((x, idx) => {
+    const g = el("div", "grp");
+    field(g, "عنوان السيكشن", () => draft.services[idx].t, v => draft.services[idx].t = v, true, "مثال: تجميل الأسنان");
+    g.appendChild(el("label", "", "الخدمات (كل خدمة في سطر)"));
+    const ta = el("textarea"); ta.rows = 4; ta.value = x.items; ta.placeholder = "تبييض الأسنان\nفينير\nابتسامة هوليود";
+    ta.oninput = () => draft.services[idx].items = ta.value; g.appendChild(ta);
+    const d = el("button", "mini", "حذف السيكشن"); d.onclick = () => { draft.services.splice(idx, 1); renderDash(); }; g.appendChild(d); box.appendChild(g);
+  });
+  const as = el("button", "", "+ إضافة سيكشن"); as.onclick = () => { draft.services.push({t:"", items:""}); renderDash(); }; box.appendChild(as);
   box.appendChild(el("p", "hint", "أي خانة فاضية مش هتظهر للزوار."));
 
   const msg = el("p", "hint", "");
@@ -205,7 +217,9 @@ function renderDash(){
     const t = v => (v || "").trim();
     const next = {name: t(draft.name), bio: t(draft.bio), logo: draft.logo || "", links: {}, pay: {},
       phones: draft.phones.map(t).filter(Boolean),
-      addresses: draft.addresses.filter(x => t(x.t)).map(x => ({t: t(x.t), m: t(x.m)})), updatedAt: serverTimestamp()};
+      addresses: draft.addresses.filter(x => t(x.t)).map(x => ({t: t(x.t), m: t(x.m)})),
+      services: draft.services.map(x => ({t: t(x.t), items: x.items.split("\n").map(t).filter(Boolean).join("\n")})).filter(x => x.t || x.items),
+      updatedAt: serverTimestamp()};
     PLATFORMS.forEach(p => { if(t(draft.links[p.k])) next.links[p.k] = t(draft.links[p.k]); });
     PAY.forEach(p => { if(t(draft.pay[p.k])) next.pay[p.k] = t(draft.pay[p.k]); });
     if(next.logo.length > 150000){ msg.className = "hint err"; msg.textContent = "اللوجو كبير. جرّب صورة أبسط أو زوّد قوة العزل."; return; }
