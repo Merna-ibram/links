@@ -1,19 +1,19 @@
 // ===== الإعدادات المشتركة بين الصفحة العامة وصفحة التعديل =====
 var PLATFORMS = [
-  {k:"facebook", t:"فيسبوك", c:"#1877f2", g:"f", d:["facebook.com","fb.com","fb.me","fb.watch","m.me"], ph:"https://facebook.com/yourpage"},
-  {k:"instagram", t:"انستجرام", c:"#d62976", g:"IG", d:["instagram.com","instagr.am","ig.me"], ph:"https://instagram.com/yourname"},
-  {k:"whatsapp", t:"واتساب", c:"#25d366", g:"W", d:["wa.me","whatsapp.com","wa.link"], ph:"رقم مع كود الدولة مثل 201012345678"},
-  {k:"tiktok", t:"تيك توك", c:"#111111", g:"♪", d:["tiktok.com"], ph:"https://tiktok.com/@yourname"},
-  {k:"youtube", t:"يوتيوب", c:"#ff0000", g:"▶", d:["youtube.com","youtu.be"], ph:"https://youtube.com/@yourchannel"},
-  {k:"snapchat", t:"سناب شات", c:"#f5c400", g:"S", d:["snapchat.com"], ph:"https://snapchat.com/add/yourname"},
-  {k:"x", t:"إكس (تويتر)", c:"#000000", g:"X", d:["x.com","twitter.com"], ph:"https://x.com/yourname"},
-  {k:"linkedin", t:"لينكدإن", c:"#0a66c2", g:"in", d:["linkedin.com","lnkd.in"], ph:"https://linkedin.com/in/yourname"},
-  {k:"telegram", t:"تيليجرام", c:"#229ed9", g:"✈", d:["t.me","telegram.me"], ph:"https://t.me/yourname"},
+  {k:"facebook", t:"فيسبوك", c:"#1877f2", g:"f", ph:"https://facebook.com/yourpage"},
+  {k:"instagram", t:"انستجرام", c:"#d62976", g:"IG", fa:"fa-instagram", bg:"linear-gradient(45deg,#f09433,#e6683c 25%,#dc2743 50%,#cc2366 75%,#bc1888)", ph:"https://instagram.com/yourname"},
+  {k:"whatsapp", t:"واتساب", c:"#25d366", g:"W", fa:"fa-whatsapp", ph:"رقم مع كود الدولة مثل 201012345678"},
+  {k:"tiktok", t:"تيك توك", c:"#111111", g:"♪", ph:"https://tiktok.com/@yourname"},
+  {k:"youtube", t:"يوتيوب", c:"#ff0000", g:"▶", ph:"https://youtube.com/@yourchannel"},
+  {k:"snapchat", t:"سناب شات", c:"#f5c400", g:"S", ph:"https://snapchat.com/add/yourname"},
+  {k:"x", t:"إكس (تويتر)", c:"#000000", g:"X", ph:"https://x.com/yourname"},
+  {k:"linkedin", t:"لينكدإن", c:"#0a66c2", g:"in", ph:"https://linkedin.com/in/yourname"},
+  {k:"telegram", t:"تيليجرام", c:"#229ed9", g:"✈", ph:"https://t.me/yourname"},
   {k:"website", t:"الموقع الإلكتروني", c:"#4f46e5", g:"🌐", ph:"https://yoursite.com"},
   {k:"email", t:"البريد الإلكتروني", c:"#ef4444", g:"@", ph:"name@example.com"}
 ];
 var PAY = [
-  {k:"instapay", t:"إنستاباي", c:"#6b2fa0", g:"IP", ph:"اسم المستخدم أو الرقم أو لينك الدفع"},
+  {k:"instapay", t:"إنستاباي", c:"#6b2fa0", g:"IP", ph:"الصق لينك الدفع من إنستاباي عشان يفتح علطول"},
   {k:"vodafone", t:"فودافون كاش", c:"#e60000", g:"V", ph:"رقم المحفظة أو لينك"},
   {k:"orange", t:"أورنج كاش", c:"#ff7900", g:"O", ph:"رقم المحفظة"},
   {k:"etisalat", t:"اتصالات كاش", c:"#00a651", g:"e&", ph:"رقم المحفظة"}
@@ -26,20 +26,48 @@ function webUrl(v){
 }
 function toHref(k, v){
   v = (v || "").trim(); if(!v) return "";
+  if(k === "whatsapp") return "https://wa.me/" + v.replace(/\D/g, "");
   if(k === "email") return /^[^\s@]+@[^\s@]+$/.test(v) ? "mailto:" + v : "";
-  if(k === "whatsapp"){
-    var num = v.replace(/[٠-٩]/g, function(c){ return c.charCodeAt(0) - 1632; });
-    if(/^\+?[\d\s()-]+$/.test(num)) return "https://wa.me/" + num.replace(/\D/g, "");
-  }
-  var url = webUrl(v), p = PLATFORMS.filter(function(x){ return x.k === k; })[0];
-  if(!url || !p || !p.d) return url;                 // الموقع الإلكتروني بيقبل أي لينك
-  var host; try{ host = new URL(url).hostname.toLowerCase(); }catch(e){ return ""; }
-  // اللينك لازم يكون من نفس الموقع بتاع الخانة
-  var ok = p.d.some(function(d){ return host === d || host.slice(-d.length - 1) === "." + d; });
-  return ok ? url : "";
+  return webUrl(v);
 }
 function el(tag, cls, text){ var e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; }
-function badge(o){ var ic = el("span", "ic", o.g); ic.style.background = o.c; return ic; }
+function badge(o){
+  var ic = el("span", "ic", o.fa ? null : o.g); ic.style.background = o.bg || o.c;
+  if(o.fa){ var i = el("i", "fa-brands " + o.fa); i.setAttribute("aria-hidden", "true"); ic.appendChild(i); }
+  return ic;
+}
+// كود التحويل لكل محفظة (بيتفتح في لوحة الاتصال)
+function walletCode(k, num){
+  if(k === "vodafone") return "*9*7*" + num + "*";   // الزائر يكمّل المبلغ وبعدين #
+  if(k === "orange") return "#115#";
+  if(k === "etisalat") return "*777*1#";
+  return "";
+}
+function toast(t){
+  var old = document.querySelector(".toast"); if(old) old.remove();
+  var n = el("div", "toast", t); n.setAttribute("role", "status"); document.body.appendChild(n);
+  setTimeout(function(){ n.remove(); }, 6000);
+}
+// مربع طريقة الدفع: لينك يتفتح علطول، أو رقم يتنسخ ويفتح كود التحويل
+function payTile(p, v){
+  var url = /^https?:\/\//i.test(v) || /^(www\.)?ipn\.eg\//i.test(v) ? webUrl(v) : "";
+  var c = el(url ? "a" : "button", "tile");
+  c.appendChild(badge(p)); c.appendChild(el("span", "", p.t));
+  if(url){ c.href = url; c.target = "_blank"; c.rel = "noopener"; c.appendChild(el("small", "", "ادفع ↗")); return c; }
+  c.type = "button";
+  var val = el("small", "", v); val.style.direction = "ltr"; c.appendChild(val);
+  c.onclick = function(){
+    var digits = v.replace(/[\s\-()]/g, ""), isNum = /^\+?\d{8,15}$/.test(digits);
+    var num = digits.replace(/^(\+|00)?20(?=1\d{9}$)/, "0");
+    var code = isNum ? walletCode(p.k, num) : "";
+    copyText(isNum ? num : v, el("span"));
+    if(!code){ toast("اتنسخ ✓ " + v + " — افتح تطبيق " + p.t + " والصقه."); return; }
+    var ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);   // آيفون مابيفتحش أكواد الاتصال من المواقع
+    toast("الرقم اتنسخ ✓ " + (ios ? "افتح الاتصال واكتب " : "كمّل من لوحة الاتصال: ") + code + (p.k === "vodafone" ? " وبعده المبلغ ثم #" : ""));
+    if(!ios) location.href = "tel:" + code.replace(/#/g, "%23");
+  };
+  return c;
+}
 function copyText(t, btn){
   var done = function(){ var o = btn.textContent; btn.textContent = "تم النسخ ✓"; setTimeout(function(){ btn.textContent = o; }, 1500); };
   var fb = function(){ var ta = el("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); try{ document.execCommand("copy"); done(); }catch(e){} ta.remove(); };
@@ -56,7 +84,7 @@ function normalize(s){
 function renderView(root, state, logoSrc){
   state = normalize(state);
   root.textContent = "";
-  function sec(title){ var d = el("section", "sec"); d.appendChild(el("h2", "", title)); var w = el("div", "links"); d.appendChild(w); root.appendChild(d); return w; }
+  function sec(title, cls){ var d = el("section", "sec"); d.appendChild(el("h2", "", title)); var w = el("div", cls || "grid"); d.appendChild(w); root.appendChild(d); return w; }
   var src = logoSrc || state.logo;
   applyTheme(src);
   if(src){ var img = el("img", "logo"); img.src = src; img.alt = ""; root.appendChild(img); }
@@ -67,13 +95,13 @@ function renderView(root, state, logoSrc){
   if(phones.length){
     var w = sec("📞 أرقام التليفون");
     phones.forEach(function(p){
-      var a = el("a"); a.href = "tel:" + p.replace(/[^\d+]/g, "");
-      a.appendChild(badge({g:"☎", c:"var(--k1)"})); var t = el("span", "", p); t.style.direction = "ltr"; a.appendChild(t); w.appendChild(a);
+      var a = el("a", "tile"); a.href = "tel:" + p.replace(/[^\d+]/g, "");
+      a.appendChild(badge({g:"☎", c:"var(--k1)"})); var t = el("small", "", p); t.style.direction = "ltr"; a.appendChild(t); w.appendChild(a);
     });
   }
   var addrs = state.addresses.filter(function(x){ return x && x.t && x.t.trim(); });
   if(addrs.length){
-    var w2 = sec("📍 العناوين");
+    var w2 = sec("📍 العناوين", "links");
     addrs.forEach(function(x){
       var map = webUrl(x.m), c = el(map ? "a" : "div", "card");
       if(map){ c.href = map; c.target = "_blank"; c.rel = "noopener"; }
@@ -86,22 +114,13 @@ function renderView(root, state, logoSrc){
   var pays = PAY.filter(function(p){ return (state.pay[p.k] || "").trim(); });
   if(pays.length){
     var w3 = sec("💳 طرق الدفع");
-    pays.forEach(function(p){
-      var v = state.pay[p.k].trim(), c = el("div", "card");
-      c.appendChild(badge(p));
-      var box = el("span", "grow"); box.appendChild(el("span", "", p.t));
-      var val = el("small", "", v); val.style.direction = "ltr"; box.appendChild(val); c.appendChild(box);
-      var url = /^https?:\/\//i.test(v) ? webUrl(v) : "";
-      if(url){ var o = el("a", "mini", "افتح"); o.href = url; o.target = "_blank"; o.rel = "noopener"; c.appendChild(o); }
-      var cp = el("button", "mini", "نسخ"); cp.onclick = function(){ copyText(v, cp); }; c.appendChild(cp);
-      w3.appendChild(c);
-    });
+    pays.forEach(function(p){ w3.appendChild(payTile(p, state.pay[p.k].trim())); });
   }
   var socials = PLATFORMS.filter(function(p){ return toHref(p.k, state.links[p.k]); });
   if(socials.length){
     var w4 = sec("🔗 تواصل معايا");
     socials.forEach(function(p){
-      var a = el("a"); a.href = toHref(p.k, state.links[p.k]); a.target = "_blank"; a.rel = "noopener";
+      var a = el("a", "tile"); a.href = toHref(p.k, state.links[p.k]); a.target = "_blank"; a.rel = "noopener";
       a.appendChild(badge(p)); a.appendChild(el("span", "", p.t)); w4.appendChild(a);
     });
   }
